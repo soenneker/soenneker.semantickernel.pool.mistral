@@ -50,21 +50,21 @@ public static class KernelPoolMistralExtension
             TokensPerDay = tokensPerDay,
             KernelFactory = async (opts, factoryCancellationToken) =>
             {
+                factoryCancellationToken.ThrowIfCancellationRequested();
+#pragma warning disable SKEXP0070
+                if (opts.Type == KernelType.Embedding)
+                    return Kernel.CreateBuilder().AddMistralEmbeddingGenerator(opts.ModelId!, opts.ApiKey!);
+
+                if (opts.Type != KernelType.Chat)
+                    throw new NotSupportedException($"Unsupported kernel type: {opts.Type}");
+
                 HttpClient httpClient = await httpClientCache.Get($"mistral:{poolId}:{key}", static () => new HttpClientOptions
                 {
                     Timeout = TimeSpan.FromSeconds(300)
                 }, factoryCancellationToken)
                 .NoSync();
 
-#pragma warning disable SKEXP0070
-                return opts.Type switch
-                {
-                    var t when t == KernelType.Chat => Kernel.CreateBuilder().AddMistralChatCompletion(opts.ModelId!, opts.ApiKey!, httpClient: httpClient),
-
-                    var t when t == KernelType.Embedding => Kernel.CreateBuilder().AddMistralEmbeddingGenerator(opts.ModelId!, opts.ApiKey!),
-
-                    _ => throw new NotSupportedException($"Unsupported kernel type: {opts.Type}")
-                };
+                return Kernel.CreateBuilder().AddMistralChatCompletion(opts.ModelId!, opts.ApiKey!, httpClient: httpClient);
 #pragma warning restore SKEXP0070
             }
         };
